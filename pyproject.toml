@@ -1,0 +1,89 @@
+[project]
+name = "tdopy"
+version = "0.5.0a1"
+description = "Elements for building Top-Down Operator Precedence (Pratt) parsers"
+readme = "README.rst"
+requires-python = ">=3.10, <4"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Davide Brunato", email = "davide.brunato@gmail.com" },
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Code Generators",
+]
+
+[build-system]
+requires = ["setuptools >= 77.0"]
+build-backend = "setuptools.build_meta"
+
+[project.optional-dependencies]
+dev = [
+    "setuptools",
+    "coverage",
+    "flake8",
+    "mypy",
+    "sphinx",
+    "tox>=4.0",
+    "pegen",
+    "sly",
+]
+docs = [
+    "sphinx",
+    "readthedocs-sphinx-search",
+]
+
+[project.urls]
+Homepage = "https://github.com/brunato/tdopy"
+
+[tool.coverage.run]
+branch = true
+source = ["src/tdopy"]
+omit = [
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError()",
+]
+
+[tool.mypy]
+files = ["tdopy", "scripts", "tests"]
+
+follow_imports = "error"
+no_implicit_optional = true
+strict_optional = true
+
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+
+disallow_any_generics = true
+disallow_any_unimported = true
+disallow_incomplete_defs = true
+disallow_subclassing_any = true
+
+warn_unused_configs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_no_return = true
+
+show_traceback = true
+show_error_codes = true
