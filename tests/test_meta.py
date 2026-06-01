@@ -111,6 +111,13 @@ class PythonGrammarTest(unittest.TestCase):
 
         self.assertIsNotNone(metagrammar.root)
         self.assertIsNone(metagrammar.verify())
+        rule = metagrammar.root.rules['statement']
+
+        print()
+        for rule in metagrammar.root.rules.values():
+            print(rule.tree())
+
+        self.assertIsNone(metagrammar.validate('foo'))
 
 
 class XmlEbnfGrammarTest(unittest.TestCase):

@@ -49,6 +49,7 @@ def regex_tokenizer(readline: Iterator[str],
     pattern, matching = grammar.pattern_info
     root_symbol = grammar.get_symbol(grammar.base_symbols.ROOT)
     eol_symbol = grammar.get_symbol(grammar.base_symbols.EOL)
+    unknown_symbol = grammar.get_symbol(grammar.base_symbols.UNKNOWN)
     process_eol = grammar.base_symbols.EOL in grammar
 
     if line_track is not None:
@@ -68,10 +69,7 @@ def regex_tokenizer(readline: Iterator[str],
 
             symbol = matching[m.groups().index(string)]
             if symbol is OTHER_SYMBOL:
-                try:
-                    symbol = grammar[string]
-                except KeyError:
-                    raise SyntaxError("unknown symbol/name '{}'".format(string))
+                symbol = grammar.get(string, unknown_symbol)
 
             yield symbol.token_class(parser, string, (row, m.span()[0]))
 

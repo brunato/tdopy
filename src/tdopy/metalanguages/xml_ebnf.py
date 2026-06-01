@@ -233,32 +233,6 @@ class XmlEBNFUnion(MetaToken):
                     context.pos = left_pos
 
 
-    def validate2(self, context: ValidationContext) -> None:
-        start_pos = left_pos = right_pos = context.pos
-        left = self.child(0, MetaToken)
-        right = self.child(1, MetaToken)
-
-        try:
-            left.validate(context)
-        except SyntaxError:
-            context.pos = start_pos
-            try:
-                right.validate(context)
-            except SyntaxError:
-                context.pos = start_pos
-                raise SyntaxError(f' - {self}: invalid at {context}') from None
-        else:
-            left_pos = context.pos
-            context.pos = start_pos
-            try:
-                right.validate(context)
-            except SyntaxError:
-                context.pos = left_pos
-            else:
-                if context.pos < left_pos:
-                    context.pos = left_pos
-
-
 @grammar.bind('-', bp=45, led='infix')
 class XmlEbnfDifference(MetaToken):
     label = 'difference operator'
@@ -285,6 +259,7 @@ class XmlEbnfDifference(MetaToken):
         else:
             negative_context.forward(right, start_pos, invert=True)
             context.pos = negative_context.pos
+
 
 @grammar.bind('(eol)', lbp=90, rbp=15)
 def led_eol(self: Token, left: Token) -> Token:

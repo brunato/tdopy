@@ -128,6 +128,8 @@ class Grammar(Mapping[str, Symbol]):
             if isinstance(value, str) and value.isidentifier():
                 if (func := self.methods.get(f"{attr}_{value}")) is not None:
                     kwargs[attr] = func
+                elif attr in self.methods.names:
+                    raise ValueError(f"{attr} method {value!r} does not exist!")
 
         if isinstance(bp, int):
             if bp > 0:
@@ -312,7 +314,7 @@ class Grammar(Mapping[str, Symbol]):
         """Display token attributes for a sequence of symbols, all tokens if argument is empty."""
         tokens = [self._symbols[x].token_class for x in symbols or self._symbols]
         if not attrs:
-            attrs = ['value', '__module__', '__name__', 'lbp', 'rbp', 'nud', 'led']
+            attrs = ['symbol', '__module__', '__name__', 'lbp', 'rbp', 'nud', 'led']
         return get_tableview(tokens, *attrs)
 
     def freeze(self) -> None:

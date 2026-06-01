@@ -208,11 +208,13 @@ class Token(Node['Token']):
         """Pratt's null denotation method"""
         self.error(SyntaxError, f'unexpected {self}')
         return self
+    nud.__name__ = 'nud_invalid'
 
     def led(self, left: 'Token') -> 'Token':
         """Pratt's left denotation method"""
         self.error(SyntaxError, f'unexpected {self}')
         return self
+    led.__name__ = 'led_invalid'
 
     def evaluate(self, *args: Any, **kwargs: Any) -> Any:
         """Evaluation method. The default implementation simply evaluates the value."""

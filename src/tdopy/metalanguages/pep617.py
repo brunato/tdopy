@@ -12,15 +12,19 @@ from typing import Any
 
 from tdopy.token import Token
 from tdopy.meta import ValidationContext, TerminalToken, MetaToken, \
-    NonTerminalToken, RuleToken, MetaRootToken, FormalGrammar
+    NonTerminalToken, RuleToken, MetaRootToken, FormalGrammar, BaseMetaSymbol
 
+FACTORS = ('(term)', '(name)', '(char)', '(', '[', '&', '!', 'NUMBER', 'FSTRING_MIDDLE',
+           'FSTRING_START', 'FSTRING_END', 'FSTRING_SINGLE', 'FSTRING_DOUBLE',
+           'TSTRING_MIDDLE', 'TSTRING_START', 'TSTRING_END', 'TSTRING_SINGLE',
+           'ENDMARKER', 'NAME', 'NEWLINE', 'STRING', 'INDENT', 'TYPE_COMMENT', 'DEDENT')
 
 def nud_factor(self: MetaToken) -> MetaToken:
     if self.parser.next().symbol in ('*', '+', '?'):
         self.append(self.parser.advance())
         self.occurs = self[-1].symbol
 
-    if self.parser.next().symbol in ('(STRING)', '(NAME)', '(HEX)', '(CHAR)', '(', '[', '&', '!'):
+    if self.parser.next().symbol in FACTORS:
         chain = self.parser.expression(self.rbp)
         assert isinstance(chain, MetaToken)
         self.append(chain)
@@ -33,6 +37,14 @@ class PyGrammarToken(TerminalToken):
     regex = r'\b[A-Z\_]+\b'
     label = 'Python Token'
     value: int
+
+    def advance(self, context: ValidationContext) -> bool:
+        print(self, context.pos, context[context.pos])
+        if True or self.value == context[context.pos]:
+
+            context.pos +=1
+            return True
+        return False
 
     def parse_value(self) -> None:
         try:
@@ -48,7 +60,7 @@ class PyGrammarToken(TerminalToken):
 
 grammar = FormalGrammar(module=__name__)
 
-grammar.symbol('~', label='commit alternative', nud='prefix_skip')
+grammar.symbol('~', bp=35, label='commit alternative', led='infix')
 grammar.symbol(')', label='group close')
 grammar.symbol(']', label='optional group close')
 grammar.symbol('?', label='optional')
@@ -57,6 +69,23 @@ grammar.symbol('+', class_name='_OneOrMore', label='1 or more repetitions')
 
 kwargs: dict[str, Any] = dict(bp=15, nud=nud_factor)
 
+
+grammar.register('ENDMARKER', base=PyGrammarToken, **kwargs)
+grammar.register('NAME', base=PyGrammarToken, **kwargs)
+grammar.register('NEWLINE', base=PyGrammarToken, **kwargs)
+grammar.register('STRING', base=PyGrammarToken, **kwargs)
+grammar.register('INDENT', base=PyGrammarToken, **kwargs)
+grammar.register('DEDENT', base=PyGrammarToken, **kwargs)
+grammar.register('NUMBER', base=PyGrammarToken, **kwargs)
+grammar.register('TYPE_COMMENT', base=PyGrammarToken, **kwargs)
+grammar.register('FSTRING_MIDDLE', base=PyGrammarToken, **kwargs)
+grammar.register('FSTRING_START', base=PyGrammarToken, **kwargs)
+grammar.register('FSTRING_END', base=PyGrammarToken, **kwargs)
+grammar.register('TSTRING_MIDDLE', base=PyGrammarToken, **kwargs)
+grammar.register('TSTRING_START', base=PyGrammarToken, **kwargs)
+grammar.register('TSTRING_END', base=PyGrammarToken, **kwargs)
+
+
 @grammar.bind('.', bp=0, label='concat factor', debug=[(91, 10)])
 def nud_dot(self: NonTerminalToken) -> NonTerminalToken:
     return self
@@ -64,7 +93,7 @@ def nud_dot(self: NonTerminalToken) -> NonTerminalToken:
 
 @grammar.bind('(term)', bp=15)
 class PyGrammarString(TerminalToken):
-    label = "PEP 617 string terminal"
+    label = "string terminal"
     regex = r'\'[^\']*\'|\"[^\"]*\"'
 
     def advance(self, context: ValidationContext) -> bool:
@@ -77,7 +106,7 @@ class PyGrammarString(TerminalToken):
     def nud(self: MetaToken) -> MetaToken:
         if self.parser.next().symbol == '.':
             self.append(self.parser.advance())
-            self.parser.next().expected('(name)', '(')
+            self.parser.next().expected(*FACTORS)
             self[:] = self.parser.expression(self.rbp),
             right = self.child(-1, MetaToken)
             if right.occurs != '+':
@@ -91,7 +120,7 @@ class PyGrammarString(TerminalToken):
             self.occurs = self[-1].symbol
 
         tk = self.parser.next()
-        if tk.symbol in ('(term)', '(name)', '(char)', '(', '[', '&', '!'):
+        if tk.symbol in FACTORS:
             chain = self.parser.expression(self.rbp)
             assert isinstance(chain, MetaToken)
             self.append(chain)
@@ -103,7 +132,7 @@ class PyGrammarString(TerminalToken):
 @grammar.bind('(char)', **kwargs)
 class PyGrammarCharRange(TerminalToken):
     regex = r'"[.]"\.\.\."[.]\"'
-    label = 'PEP 617 character range terminal'
+    label = 'character range terminal'
     pattern: re.Pattern[str] = re.compile(r'^$')
     value: str
 
@@ -118,7 +147,7 @@ class PyGrammarCharRange(TerminalToken):
             self.error(re.error, str(e))
 
     def advance(self, context: ValidationContext) -> bool:
-        if self.pattern.match(context.following()) is not None:
+        if self.pattern.match(context[context.pos]) is not None:
             context.pos +=1
             return True
         return False
@@ -126,7 +155,7 @@ class PyGrammarCharRange(TerminalToken):
 
 @grammar.bind('(name)', **kwargs)
 class PyGrammarNonTerminal(NonTerminalToken):
-    label = "PEP 617 non-terminal name"
+    label = "non-terminal name"
     separator: PyGrammarString | None = None
 
     def advance(self, context: ValidationContext) -> bool:
@@ -140,7 +169,7 @@ class PyGrammarNonTerminal(NonTerminalToken):
 
 @grammar.bind('(', lbp=70, rbp=15, label='group open')
 class PyGrammarGroup(MetaToken):
-    label = 'PEP 617 group open'
+    label = 'group open'
     chain: MetaToken | None
     separator: PyGrammarString | None = None
 
@@ -172,7 +201,7 @@ class PyGrammarGroup(MetaToken):
 
 @grammar.bind('[', lbp=70, rbp=15, label='group open')
 class PyGrammarOptionalGroup(MetaToken):
-    label = 'PEP 617 optional group open'
+    label = 'optional group open'
     chain: MetaToken | None
     occurs = '?'
 
@@ -181,7 +210,7 @@ class PyGrammarOptionalGroup(MetaToken):
         self.append(self.parser.advance(']'))
 
         tk = self.parser.next()
-        if tk.symbol in ('(term)', '(name)', '(char)', '(', '[', '&', '!'):
+        if tk.symbol in FACTORS:
             chain = self.parser.expression(self.rbp)
             assert isinstance(chain, MetaToken)
             self.append(chain)
@@ -201,11 +230,16 @@ class PyGrammarOptionalGroup(MetaToken):
 
 @grammar.bind('|', bp=50) # , led='infix')
 class PyGrammarUnion(MetaToken):
-    label = 'PEP 617 union operator'
+    label = 'union operator'
+
+    def nud(self) -> Token:
+        op = self.parser.expression(rbp=self.rbp)
+        breakpoint()
+        if self.parser.next().symbol != '|':
+            return op
+        return self.led(op)
 
     def led(self, left: 'Token') -> 'Token':
-        if self.start[0] == 91:
-            pass # breakpoint()
         self[:] = left, self.parser.expression(rbp=self.rbp)
         return left
 
@@ -224,7 +258,7 @@ class PyGrammarUnion(MetaToken):
 
 @grammar.bind('&', bp=45, nud='prefix')
 class PyGrammarPositiveLookahead(MetaToken):
-    label = 'PEP 617 positive lookahead operator'
+    label = 'positive lookahead operator'
 
     def validate(self, context: ValidationContext) -> None:
         try:
@@ -235,7 +269,7 @@ class PyGrammarPositiveLookahead(MetaToken):
 
 @grammar.bind('!', bp=45, nud='prefix')
 class PyGrammarNegativeLookahead(MetaToken):
-    label = 'PEP 617 negative lookahead operator'
+    label = 'negative lookahead operator'
 
     def validate(self, context: ValidationContext) -> None:
         try:
@@ -246,20 +280,42 @@ class PyGrammarNegativeLookahead(MetaToken):
             raise SyntaxError(f' - {self}: invalid at {context}') from None
 
 
-grammar.comment('#', label='comment', stop=('(eol)',), led='postfix_skip')
+grammar.comment('#', label='comment', stop=('(eol)',), nud='nullary', led='postfix_skip')
 
 
 @grammar.bind('(eol)', lbp=90, rbp=15)
 def led_eol(self: Token, left: Token) -> Token:
+    if self.parser.next().symbol == '|':
+        return left
+        self.parser.advance()
     return left
+
+
+@grammar.bind('(eol)')
+def nud_eol(self: Token) -> Token:
+    if self.parser.next().symbol == '|':
+        tk = self.parser.advance()
+        left = self.parser.expression(rbp=50)
+        if self.parser.current().symbol == '|':
+            right = self.parser.expression(rbp=self.parser.current().rbp)
+            tk.append(left)
+            tk.append(right)
+            return tk
+        else:
+            return left
+
+    return self
 
 
 @grammar.bind(':', bp=40)
 class PyGrammarRule(RuleToken):
-    label = 'PEP 617 grammar rule'
+    label = 'grammar rule'
 
 
 @grammar.bind('(root)', bp=15)
 class PyGrammarRoot(MetaRootToken):
-    label = 'PEP 617 grammar root'
+    label = 'grammar root'
     stop = (':', '#', '(eol)')
+
+
+print(grammar.get_tableview())
